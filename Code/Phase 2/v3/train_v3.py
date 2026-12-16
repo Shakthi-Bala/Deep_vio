@@ -88,7 +88,7 @@ class V3Dataset(Dataset):
         return len(self.items)
 
     def _img(self, a):
-        x = torch.from_numpy(np.ascontiguousarray(a)).permute(2, 0, 1).float() / 255.0
+        x = torch.from_numpy(np.array(a)).permute(2, 0, 1).float() / 255.0
         return x
 
     def __getitem__(self, k):
