@@ -1,11 +1,13 @@
-# Deep_vio Code
+# Phase 1 — Homography Prototype
+
+> Early prototype used to bring up the training loop before the Blender / Gaussian-splat pipeline in [`Phase 2`](Phase%202/). See the [top-level README](../README.md) for the final system.
 
 This folder contains a synthetic homography-based dataset generator, three pose regression models, and training / evaluation scripts for deep VIO.
 
 ## Setup
 
 ```bash
-cd /home/alien/Deep_vio/Code
+cd Deep_vio/Code
 python -m pip install -r requirements.txt
 ```
 
