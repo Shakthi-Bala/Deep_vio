@@ -23,7 +23,7 @@ import blender_datagen_v3 as G  # noqa: E402  (scene builder + trajectory sample
 
 FPS, CAM_HZ = 30, 10
 COLORS = {"gt": (1.0, 1.0, 1.0), "vo": (0.0, 0.55, 1.0), "film2": (0.15, 1.0, 0.2),
-          "io": (1.0, 0.62, 0.15), "film1": (0.80, 0.50, 0.90)}
+          "io": (1.0, 0.62, 0.15), "film1": (0.15, 1.0, 0.2)}  # fused models share green
 OVERVIEW_S = 4.0  # seconds of pull-back at the end
 
 

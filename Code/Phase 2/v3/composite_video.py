@@ -20,7 +20,7 @@ from PIL import Image, ImageDraw, ImageFont
 FONT_DIR = os.path.join(os.path.dirname(matplotlib.__file__), "mpl-data", "fonts", "ttf")
 LABEL = {"gt": "Ground truth", "film2": "DeepVIO · FiLM two-stage", "vo": "DeepVO · ResNet-18",
          "io": "DeepIO · Bi-LSTM", "film1": "DeepVIO · FiLM one-shot"}
-RGB = {"gt": (255, 255, 255), "vo": (0, 140, 255), "film2": (40, 255, 60), "io": (255, 158, 38), "film1": (204, 128, 230)}
+RGB = {"gt": (255, 255, 255), "vo": (0, 140, 255), "film2": (40, 255, 60), "io": (255, 158, 38), "film1": (40, 255, 60)}
 SPLIT_TXT = {"test": "held-out test sequence", "unseen": "unseen motion family (never trained on)"}
 
 
@@ -48,7 +48,8 @@ def main():
     T = np.load(a.traj)
     gt = T[f"{seq}/gt"]
     est = {m: T[f"{seq}/{m}"] for m in models}
-    gate = T.get(f"{seq}/film2_gate") if "film2" in models else None
+    fused = next((m for m in models if m.startswith("film")), None)
+    gate = T[f"{seq}/{fused}_gate"] if fused else None
     ate = {m: float(np.sqrt(np.mean(np.sum((est[m][: len(gt)] - gt[: len(est[m])]) ** 2, 1)))) for m in models}
     path_len = float(np.linalg.norm(np.diff(gt, axis=0), axis=1).sum())
     img_dir = os.path.join(a.data, split, seq, "images")
