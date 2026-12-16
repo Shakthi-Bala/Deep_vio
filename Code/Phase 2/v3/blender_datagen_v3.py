@@ -10,6 +10,7 @@ What changed vs. ../blender_script.py (the generator used for the report):
     on top of the photo textures, and per-sequence random obstacles.
   * splits: train / val / test use the same families with disjoint seeds;
     'unseen' is the linear family, never used for training or model selection.
+  * 'fixed' is an ablation training split with v2's identical trajectories.
 
 Output layout is identical to v2, so ../dataset.py loads it unchanged:
     OUT/<split>/seq_XXX/{images/00000.png.., imu.csv, groundtruth.csv,
@@ -48,7 +49,29 @@ SPLITS = {
     "val":    (["lissajous", "spiral", "figure8", "wander"], 8, 10_000),
     "test":   (["lissajous", "spiral", "figure8", "wander"], 12, 20_000),
     "unseen": (["linear"], 8, 30_000),
+    # ablation: same size as 'train' but v2's FIXED trajectories (only texture/obstacles vary)
+    "fixed":  (["lissajous_v2", "spiral_v2", "figure8_v2"], 80, 40_000),
 }
+
+
+def make_trajectory_v2(family):
+    """Exact v2 trajectories from ../blender_script.py (identical for every sequence)."""
+    t = np.arange(N_IMU) * DT
+    if family == "lissajous_v2":
+        x, y = 10.0 * np.sin(2 * np.pi * 0.10 * t), 8.0 * np.sin(2 * np.pi * 0.15 * t + np.pi / 4)
+        z = 15.0 + 2.0 * np.sin(2 * np.pi * 0.05 * t)
+        roll, pitch, yaw = 0.40 * np.sin(2 * np.pi * 0.12 * t), 0.40 * np.cos(2 * np.pi * 0.08 * t), 0.30 * t
+    elif family == "spiral_v2":
+        r, ang = np.linspace(2, 30, N_IMU), 2 * np.pi * 0.10 * t
+        x, y = r * np.cos(ang), r * np.sin(ang)
+        z = 10.0 + 3.0 * np.sin(2 * np.pi * 0.05 * t)
+        roll, pitch, yaw = 0.30 * np.sin(2 * np.pi * 0.10 * t), 0.30 * np.cos(2 * np.pi * 0.07 * t), ang
+    else:  # figure8_v2
+        x, y = 15.0 * np.sin(2 * np.pi * 0.08 * t), 7.5 * np.sin(2 * np.pi * 0.16 * t)
+        z = 12.0 + 2.5 * np.sin(2 * np.pi * 0.04 * t)
+        roll, pitch, yaw = 0.35 * np.sin(2 * np.pi * 0.12 * t), 0.35 * np.sin(2 * np.pi * 0.09 * t), 0.25 * t
+    rpy = np.stack([np.clip(roll, -0.785, 0.785), np.clip(pitch, -0.785, 0.785), yaw], 1)
+    return np.stack([x, y, z], 1), rpy, {"family": family}
 
 
 # ── geometry ─────────────────────────────────────────────────────────────────
@@ -344,7 +367,7 @@ def main():
         seed = seed_off + k
         rng = np.random.default_rng(seed)
         family = families[k % len(families)]
-        pos, rpy, meta = make_trajectory(family, rng)
+        pos, rpy, meta = make_trajectory_v2(family) if family.endswith("_v2") else make_trajectory(family, rng)
         acc_i, gyro_i = compute_imu_ideal(pos, rpy, DT)
         np.random.seed(seed)  # OysterSim uses the global RNG
         acc_n, gyro_n = acc_gen(IMU_HZ, acc_i, accel_mid_accuracy), gyro_gen(IMU_HZ, gyro_i, gyro_mid_accuracy)
