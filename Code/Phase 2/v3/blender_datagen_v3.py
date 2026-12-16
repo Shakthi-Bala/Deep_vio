@@ -284,6 +284,7 @@ def setup_render(w, h, samples):
     sc.cycles.samples = samples
     sc.cycles.use_denoising = False
     sc.cycles.max_bounces = 0  # emission-only scene: camera rays are all we need
+    sc.render.use_persistent_data = True  # only the camera moves: keep BVH/textures on the GPU between frames
     sc.render.resolution_x, sc.render.resolution_y = w, h
     sc.render.resolution_percentage = 100
     sc.render.image_settings.file_format = "PNG"
