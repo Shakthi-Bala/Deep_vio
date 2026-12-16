@@ -56,8 +56,9 @@ def _cache_seq(seq_dir):
         return
     imgs = sorted(glob.glob(os.path.join(seq_dir, "images", "*.png")))
     arr = np.stack([np.asarray(Image.open(p).convert("RGB").resize((IMG, IMG), Image.BILINEAR)) for p in imgs])
-    np.save(path + ".tmp.npy", arr)
-    os.replace(path + ".tmp.npy", path)
+    tmp = f"{path}.{os.getpid()}.tmp.npy"  # unique: two training jobs may cache the same split
+    np.save(tmp, arr)
+    os.replace(tmp, path)
 
 
 def build_cache(split_dir, workers):
