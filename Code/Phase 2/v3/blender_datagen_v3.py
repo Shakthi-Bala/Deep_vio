@@ -413,4 +413,5 @@ def main():
         print(f"[datagen] {a.split} seq_{k + 1:03d} {family} tex={tex_name} done")
 
 
-main()
+if __name__ == "__main__":
+    main()
