@@ -39,8 +39,10 @@ def main():
     ap.add_argument("--traj", required=True)
     ap.add_argument("--out", required=True, help="output path stem (writes .mp4 and .webp)")
     ap.add_argument("--ffmpeg", default="ffmpeg")
-    ap.add_argument("--webp-width", type=int, default=960)
-    ap.add_argument("--webp-step", type=int, default=2, help="keep every Nth frame for the webp")
+    ap.add_argument("--webp-width", type=int, default=480)
+    ap.add_argument("--mp4-width", type=int, default=1280, help="0 = keep render resolution")
+    ap.add_argument("--webp-quality", type=int, default=45)
+    ap.add_argument("--webp-step", type=int, default=5, help="keep every Nth frame for the webp")
     a = ap.parse_args()
 
     info = json.load(open(os.path.join(a.render, "render_info.json")))
@@ -76,7 +78,7 @@ def main():
         # legend + live errors
         rows = ["gt"] + models
         y0 = 140
-        panel(d, (30, y0, 640, y0 + 30 + 52 * len(rows) + (62 if gate is not None else 0)))
+        panel(d, (30, y0, 700, y0 + 30 + 52 * len(rows) + (62 if gate is not None else 0)))
         for r, m in enumerate(rows):
             y = y0 + 22 + 52 * r
             d.rounded_rectangle((52, y + 10, 92, y + 20), radius=5, fill=(*RGB[m], 255))
@@ -102,6 +104,7 @@ def main():
 
         # time bar
         t = min(f - 1, info["flight_frames"] - 1) / info["fps"]
+        panel(d, (30, H - 84, 640, H - 30))
         d.text((52, H - 70), f"t = {t:4.1f} s   ·   IMU 1 kHz   ·   camera 10 Hz", font=F[22], fill=(225, 228, 240))
         out = Image.alpha_composite(im, ov).convert("RGB")
         out.paste(cam, (x1, y1))
@@ -110,14 +113,15 @@ def main():
 
     mp4 = a.out + ".mp4"
     subprocess.run([a.ffmpeg, "-y", "-loglevel", "error", "-framerate", str(info["fps"]), "-i", os.path.join(comp, "c_%04d.png"),
-                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-preset", "slow", "-movflags", "+faststart", mp4],
+                    *(["-vf", f"scale={a.mp4_width}:-2"] if a.mp4_width else []),
+                    "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "23", "-preset", "slow", "-movflags", "+faststart", mp4],
                    check=True)
     frames = [Image.open(os.path.join(comp, f"c_{f:04d}.png")).convert("RGB")
               for f in range(1, info["frames"] + 1, a.webp_step)]
     w = a.webp_width
     frames = [fr.resize((w, int(w * fr.height / fr.width)), Image.Resampling.LANCZOS) for fr in frames]
     frames[0].save(a.out + ".webp", save_all=True, append_images=frames[1:], duration=int(1000 * a.webp_step / info["fps"]),
-                   loop=0, quality=72, method=4)
+                   loop=0, quality=a.webp_quality, method=4)
     print("wrote", mp4, a.out + ".webp", {k: round(v, 2) for k, v in ate.items()})
 
 

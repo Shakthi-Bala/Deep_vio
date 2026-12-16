@@ -10,11 +10,11 @@
 [![3DGS](https://img.shields.io/badge/Rendering-3D%20Gaussian%20Splatting-6f42c1)](#synthetic-data-pipeline)
 [![Report](https://img.shields.io/badge/Report-IEEE%20PDF-0A66C2?logo=adobeacrobatreader&logoColor=white)](cv_p4ph2.pdf)
 
-<img src="Code/Phase%202/visualizations/fig14_v2_trajectory_seq_001.png" width="92%" alt="Predicted vs ground-truth 3D trajectory on a held-out figure-8 sequence">
+<img src="docs/assets/deepvio_flight.webp" width="96%" alt="Blender render: drone flies the ground-truth path while the camera+IMU and camera-only estimates grow as trails">
 
-<sub>Held-out test sequence. White is ground truth. ResNet-18 visual odometry reaches 1.2 m ATE and two-stage FiLM VIO reaches 3.4 m. Naive one-shot fusion (purple) drifts to 11 m.</sub>
+<sub>Blender render of a <b>typical held-out test flight</b> (the median-error sequence, not the best). The world is rebuilt from the sequence's seed. White is ground truth; green is DeepVIO (camera + IMU, FiLM); blue is DeepVO (camera only). The inset shows the exact frames the network saw. [Full-quality MP4](docs/assets/deepvio_flight.mp4)</sub>
 
-[**Report (PDF)**](cv_p4ph2.pdf) · [**Slides**](computer_vision_p4_presntation.odp) · [**Gaussian-splat videos**](https://drive.google.com/drive/folders/16WqCDxDA3hWMpzP5yoHXiH_Ceoxm3lwd) · [**Architecture**](#architecture) · [**Results**](#results)
+[**Report (PDF)**](cv_p4ph2.pdf) · [**Slides**](computer_vision_p4_presntation.odp) · [**Gaussian-splat videos**](https://drive.google.com/drive/folders/16WqCDxDA3hWMpzP5yoHXiH_Ceoxm3lwd) · [**Architecture**](#architecture) · [**v3 results**](#v3-regenerated-data-retrained-models-honest-re-evaluation) · [**Report results**](#results-original-report-v2-data)
 
 </div>
 
@@ -25,7 +25,8 @@
 - **Full pipeline built from scratch:** a Blender + 3D Gaussian Splatting simulator with OysterSim IMU noise, trajectory generators, a PyTorch training stack, and evaluation code.
 - **Cut test loss by 92%** (0.3017 → 0.0237) through four changes, each measured on its own: data curation, a pretrained ResNet-18 encoder, FiLM fusion, and two-stage training.
 - **Diagnosed and fixed the modality-imbalance problem.** With naive training the IMU branch converges about 10× faster and silences vision (learned gate α ≈ 0.07–0.18). Two-stage training brings the gate back to a balanced **α ≈ 0.39–0.47**. It is the first configuration where the fused model beats vision-only on test loss.
-- **Reached 1.2–1.8 m ATE** on ~200-frame held-out trajectories, and reported where the models fail: ATE rises to 26–36 m on an unseen motion family.
+- **Audited our own pipeline and rebuilt it (v3).** All v2 sequences of a motion family flew the identical path, so models memorised shapes. v3 renders 37.6k frames with randomised trajectories and retrains everything. With the same models and the same data size, **trajectory diversity cuts the best ATE from 24.5 m to 9.6 m, and from 33.0 m to 6.8 m on a never-trained motion type.**
+- **Reported what didn't reproduce.** On diverse data, one-shot FiLM beats the two-stage schedule. The v2 "modality imbalance" was partly a symptom of memorisable data.
 
 ## Why this problem is hard
 
@@ -51,7 +52,37 @@ This project attacks all three and measures each fix.
 
 Implementation: [`models_v2.py`](Code/Phase%202/models_v2.py) · two-stage training: [`train_twostage.py`](Code/Phase%202/train_twostage.py)
 
-## Results
+## v3: regenerated data, retrained models, honest re-evaluation
+
+An audit of the original pipeline turned up three issues:
+- Every v2 sequence of a family flew the *same* path.
+- Checkpoints were selected on the "unseen" linear split.
+- ATE integration ignored the initial orientation.
+
+v3 fixes all three:
+- **New dataset:** 188 Blender sequences with per-sequence random trajectories, procedural ground textures, an in-distribution validation split and a held-out linear split.
+- **Retraining:** every model is trained twice, on randomised and on v2-style fixed trajectories, with the same size and architecture.
+
+<p align="center"><img src="docs/assets/v3_trajectory_diversity.png" width="100%" alt="ATE for each model trained on fixed vs randomised trajectories"></p>
+
+| Trained on randomised trajectories | Test ATE (m) | Test loss | Unseen-linear ATE (m) | Unseen drift (% of path) | Gate α |
+|---|:-:|:-:|:-:|:-:|:-:|
+| DeepVO · ResNet-18 | 13.9 | 0.148 | 14.7 | 40% | – |
+| DeepIO · Bi-LSTM | 14.1 | 0.164 | 36.1 | 97% | – |
+| **DeepVIO · FiLM one-shot** | **9.6** | **0.083** | **6.8** | **19%** | 0.24 |
+| DeepVIO · FiLM two-stage | 12.6 | 0.143 | 12.2 | 33% | 0.47 |
+
+**Takeaways**
+- **Data diversity was the bottleneck, not the architecture.** Every model improves about 2× once trajectories vary.
+- **Fusion now clearly pays off.** On the unseen motion type, camera + IMU drifts 19% of path length, against 40% for camera-only and 97% for IMU-only.
+- **A balanced gate is not the goal.** One-shot FiLM settles at α ≈ 0.24, leaning on the IMU, and that is the right call for this data.
+- **These ATEs are not comparable with the report's 1.5 m.** That number came from a test path identical to the training path.
+
+Details, per-sequence metrics and caveats (12 test / 8 unseen sequences, one seed, synthetic only) are in [`Code/Phase 2/v3/`](Code/Phase%202/v3/README.md).
+
+## Results (original report, v2 data)
+
+> These are the numbers from the course report. The v3 audit above found that v2 test paths repeated the training paths, so read them as in-distribution results.
 
 <p align="center"><img src="docs/assets/test_loss_progression.png" width="88%" alt="Test loss for every experiment, from 0.3017 down to 0.0237"></p>
 
@@ -88,6 +119,8 @@ Implementation: [`models_v2.py`](Code/Phase%202/models_v2.py) · two-stage train
 </tr>
 </table>
 
+> **v3 update:** on the regenerated, trajectory-diverse dataset, step 3 no longer holds: one-shot FiLM beats two-stage, with a low gate (α ≈ 0.24) that turns out to be the right choice. Steps 1–2 still stand; the "imbalance" was at least partly a symptom of memorisable data. See [v3](#v3-regenerated-data-retrained-models-honest-re-evaluation).
+
 ## Synthetic data pipeline
 
 <p align="center"><img src="Code/Phase%202/visualizations/fig10_data_generation.png" width="100%" alt="Rendered frames, trajectories and optical flow from the data generator"></p>
@@ -103,7 +136,7 @@ Implementation: [`models_v2.py`](Code/Phase%202/models_v2.py) · two-stage train
 
 We report these openly because they set the direction for the next iteration:
 
-- **Generalisation across motion types.** ATE rises from about 1.5 m to about 30 m on the unseen linear family. Next: optical-flow / RAFT inputs and more diverse trajectories, to separate appearance from geometry.
+- **Generalisation across motion types.** v3's randomised trajectories took unseen-family ATE from ~33 m to 6.8 m, but absolute drift is still ~10–20% of path length. Next: optical-flow / RAFT inputs and longer sequence context.
 - **No temporal context.** Each frame pair is predicted independently. A recurrent or transformer sequence model should reduce drift.
 - **Fixed gate.** Next: heteroscedastic uncertainty heads, so the model can down-weight a sensor when it degrades (darkness, vibration).
 - **Sim-to-real.** Next: evaluate on EuRoC and KITTI, and randomise over a wider range of IMU noise profiles.
@@ -146,7 +179,15 @@ python eval_all_models.py                # ATE on test (seen) + val (unseen) for
 python hard_test.py                      # cross-trajectory generalisation
 ```
 
-> Datasets and V2 checkpoints are not committed because of their size. The `Code/` root holds an earlier homography-based prototype ([Phase 1 notes](Code/README.md)).
+**v3 pipeline** (SLURM; Blender 5.x with Cycles GPU; see [`v3/README.md`](Code/Phase%202/v3/README.md)):
+
+```bash
+DATA=/path/deepvio_v3 SPLIT=train START=0 COUNT=16 sbatch v3/slurm/datagen.sbatch   # + val / test / unseen / fixed
+DATA=/path/deepvio_v3 TAG=rand TRAIN_SPLIT=train sbatch v3/slurm/train.sbatch        # vo, io, film1, film2 + eval
+DATA=/path/deepvio_v3 TAG=rand FUSED=film1 sbatch v3/slurm/video_pipeline.sbatch     # Blender result video
+```
+
+> Datasets and checkpoints are not committed because of their size; v3 metrics and integrated trajectories are in `Code/Phase 2/v3/results/`. The `Code/` root holds an earlier homography-based prototype ([Phase 1 notes](Code/README.md)).
 
 <details>
 <summary><b>Repository layout</b></summary>
