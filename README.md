@@ -12,7 +12,7 @@
 
 <img src="docs/assets/deepvio_flight.webp" width="96%" alt="Blender render: drone flies the ground-truth path while the camera+IMU and camera-only estimates grow as trails">
 
-<sub>Blender render of a <b>typical held-out test flight</b> (the median-error sequence, not the best). The world is rebuilt from the sequence's seed. White is ground truth; green is DeepVIO (camera + IMU, FiLM); blue is DeepVO (camera only). The inset shows the exact frames the network saw. [Full-quality MP4](docs/assets/deepvio_flight.mp4)</sub>
+<sub>Blender render of a <b>typical held-out test flight</b> (the median-error sequence, not the best). The world is rebuilt from the sequence's seed and re-lit with sky, sun shadows and depth of field for the video. White is ground truth; green is DeepVIO (camera + IMU, FiLM); blue is DeepVO (camera only). The inset shows the exact flat-shaded frames the network saw. [Full-quality MP4](docs/assets/deepvio_flight.mp4)</sub>
 
 [**Report (PDF)**](cv_p4ph2.pdf) · [**Slides**](computer_vision_p4_presntation.odp) · [**Gaussian-splat videos**](https://drive.google.com/drive/folders/16WqCDxDA3hWMpzP5yoHXiH_Ceoxm3lwd) · [**Architecture**](#architecture) · [**v3 results**](#v3-regenerated-data-retrained-models-honest-re-evaluation) · [**Report results**](#results-original-report-v2-data)
 
