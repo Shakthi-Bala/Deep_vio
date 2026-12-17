@@ -6,7 +6,7 @@ live position error, the FiLM gate alpha (how much the fused model trusts vision
 final ATE during the overview shot.
 
     python v3/composite_video.py --render v3/video/test_seq_005 --data /path/deepvio_v3 \
-        --traj v3/results/rand/traj_test.npz --out docs/assets/deepvio_flight
+        --traj v3/results/rand/traj_test.npz --out docs/assets/deepvio_flight_cinematic
 """
 import argparse
 import json
