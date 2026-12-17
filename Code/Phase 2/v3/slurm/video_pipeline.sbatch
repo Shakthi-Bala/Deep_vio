@@ -1,6 +1,6 @@
 #!/bin/bash
 # After training: pick the TYPICAL test sequence (FUSED model ATE closest to the median, not the best),
-# render it in Blender, composite the HUD and write docs/assets/deepvio_flight.{mp4,webp}.
+# render it in Blender, composite the HUD and write docs/assets/deepvio_flight_cinematic.{mp4,webp}.
 #   DATA=/path/deepvio_v3 TAG=rand FUSED=film1 sbatch v3/slurm/video_pipeline.sbatch
 #   STAGE=render FRAMES=1-360 ... / STAGE=composite ...   (split the render over GPUs)
 #SBATCH -J dvio_video
@@ -32,5 +32,5 @@ fi
 [[ $STAGE == render ]] && exit 0
 mkdir -p ../../docs/assets
 $PY v3/composite_video.py --render "$OUT" --data "$DATA" --traj v3/results/$TAG/traj_test.npz \
-  --out ../../docs/assets/deepvio_flight --ffmpeg "$FF"
-ls -la ../../docs/assets/deepvio_flight.*
+  --out ../../docs/assets/deepvio_flight_cinematic --ffmpeg "$FF"
+ls -la ../../docs/assets/deepvio_flight_cinematic.*

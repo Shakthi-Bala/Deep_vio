@@ -6,13 +6,13 @@
 
 [![Python](https://img.shields.io/badge/Python-3.10-3776AB?logo=python&logoColor=white)](#reproduce)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.x-EE4C2C?logo=pytorch&logoColor=white)](#reproduce)
-[![Blender](https://img.shields.io/badge/Blender-4.5-F5792A?logo=blender&logoColor=white)](#synthetic-data-pipeline)
+[![Blender](https://img.shields.io/badge/Blender-4.5%20%7C%205.1-F5792A?logo=blender&logoColor=white)](#synthetic-data-pipeline)
 [![3DGS](https://img.shields.io/badge/Rendering-3D%20Gaussian%20Splatting-6f42c1)](#synthetic-data-pipeline)
 [![Report](https://img.shields.io/badge/Report-IEEE%20PDF-0A66C2?logo=adobeacrobatreader&logoColor=white)](cv_p4ph2.pdf)
 
-<img src="docs/assets/deepvio_flight.webp" width="96%" alt="Blender render: drone flies the ground-truth path while the camera+IMU and camera-only estimates grow as trails">
+<img src="docs/assets/deepvio_flight_cinematic.webp" width="96%" alt="Blender render: drone flies the ground-truth path while the camera+IMU and camera-only estimates grow as trails">
 
-<sub>Blender render of a <b>typical held-out test flight</b> (the median-error sequence, not the best). The world is rebuilt from the sequence's seed and re-lit with sky, sun shadows and depth of field for the video. White is ground truth; green is DeepVIO (camera + IMU, FiLM); blue is DeepVO (camera only). The inset shows the exact flat-shaded frames the network saw. [Full-quality MP4](docs/assets/deepvio_flight.mp4)</sub>
+<sub>Blender render of a <b>typical held-out test flight</b> (the median-error sequence, not the best). The world is rebuilt from the sequence's seed and re-lit with sky, sun shadows and depth of field for the video. White is ground truth; green is DeepVIO (camera + IMU, FiLM); blue is DeepVO (camera only). The inset shows the exact flat-shaded frames the network saw. [Full-quality MP4](docs/assets/deepvio_flight_cinematic.mp4)</sub>
 
 [**Report (PDF)**](cv_p4ph2.pdf) · [**Slides**](computer_vision_p4_presntation.odp) · [**Gaussian-splat videos**](https://drive.google.com/drive/folders/16WqCDxDA3hWMpzP5yoHXiH_Ceoxm3lwd) · [**Architecture**](#architecture) · [**v3 results**](#v3-regenerated-data-retrained-models-honest-re-evaluation) · [**Report results**](#results-original-report-v2-data)
 
@@ -23,10 +23,10 @@
 ## TL;DR
 
 - **Full pipeline built from scratch:** a Blender + 3D Gaussian Splatting simulator with OysterSim IMU noise, trajectory generators, a PyTorch training stack, and evaluation code.
-- **Cut test loss by 92%** (0.3017 → 0.0237) through four changes, each measured on its own: data curation, a pretrained ResNet-18 encoder, FiLM fusion, and two-stage training.
-- **Diagnosed and fixed the modality-imbalance problem.** With naive training the IMU branch converges about 10× faster and silences vision (learned gate α ≈ 0.07–0.18). Two-stage training brings the gate back to a balanced **α ≈ 0.39–0.47**. It is the first configuration where the fused model beats vision-only on test loss.
+- **Cut v2 test loss by 92%** (0.3017 → 0.0237) through four changes, each measured on its own: data curation, a pretrained ResNet-18 encoder, FiLM fusion, and two-stage training.
+- **Found and fixed modality imbalance on v2 data.** With naive training the IMU branch converges about 10× faster and silences vision (gate α ≈ 0.07–0.18). Two-stage training rebalanced it (α ≈ 0.39–0.47), so the fused model beat vision-only on test loss.
 - **Audited our own pipeline and rebuilt it (v3).** All v2 sequences of a motion family flew the identical path, so models memorised shapes. v3 renders 37.6k frames with randomised trajectories and retrains everything. With the same models and the same data size, **trajectory diversity cuts the best ATE from 24.5 m to 9.6 m, and from 33.0 m to 6.8 m on a never-trained motion type.**
-- **Reported what didn't reproduce.** On diverse data, one-shot FiLM beats the two-stage schedule. The v2 "modality imbalance" was partly a symptom of memorisable data.
+- **Reported what didn't reproduce.** On v3's diverse data the two-stage fix is no longer needed: one-shot FiLM wins, and its low gate (α ≈ 0.24) is the right call. The v2 imbalance was at least partly a symptom of memorisable data.
 
 ## Why this problem is hard
 
@@ -125,10 +125,11 @@ Details, per-sequence metrics and caveats (12 test / 8 unseen sequences, one see
 
 <p align="center"><img src="Code/Phase%202/visualizations/fig10_data_generation.png" width="100%" alt="Rendered frames, trajectories and optical flow from the data generator"></p>
 
-- **Scenes:** a 200 m × 200 m textured ground plane with 20 random 3D primitives for parallax, rendered in Blender 4.5 (EEVEE). A 20 mm lens (84° HFOV) flies at 10–15 m altitude. See [`blender_script.py`](Code/Phase%202/blender_script.py).
+- **Scenes (v2):** a 200 m × 200 m textured ground plane with 20 random 3D primitives for parallax, rendered in Blender 4.5 (EEVEE). A 20 mm lens (84° HFOV) flies at 10–15 m altitude. See [`blender_script.py`](Code/Phase%202/blender_script.py).
+- **Scenes (v3):** a fresh world per sequence from its seed: a 240 m ground plane with photo or procedural (noise / Voronoi / brick) textures and 28 random primitives, rendered with Blender 5.1 Cycles on GPU at 640×480. Every sequence flies its own randomised Lissajous / spiral / figure-8 / wander path. See [`blender_datagen_v3.py`](Code/Phase%202/v3/blender_datagen_v3.py).
 - **Photorealism:** 3D Gaussian Splatting scenes (grass, tile, long-tile, rubber) rendered with the `gsplat` CUDA rasteriser along each trajectory. [Videos ↗](https://drive.google.com/drive/folders/16WqCDxDA3hWMpzP5yoHXiH_Ceoxm3lwd)
 - **IMU:** 1 kHz accelerometer and gyroscope streams derived from the analytic trajectory, with realistic bias and noise from the OysterSim model ([`oystersim_imuutlils.py`](Code/Phase%202/oystersim_imuutlils.py)).
-- **Motion families:** Lissajous, spiral and figure-8 for training. Linear is held out to test generalisation to a new motion pattern.
+- **Motion families:** Lissajous, spiral and figure-8 for training (plus wander in v3). Linear is held out to test generalisation to a new motion pattern.
 
 <p align="center"><img src="Code/Phase%202/figures/trajectory_types.png" width="60%" alt="Four trajectory families"></p>
 
@@ -197,7 +198,7 @@ Deep_vio/
 ├── README.md
 ├── cv_p4ph2.pdf                       # IEEE-format report
 ├── computer_vision_p4_presntation.odp # slides
-├── docs/                              # README assets (architecture diagram, results chart)
+├── docs/                              # README assets (architecture, charts, flight video) + chart script
 └── Code/
     ├── *.py, dataset/, checkpoints*/  # Phase 1: homography prototype
     └── Phase 2/                       # Final system
@@ -209,6 +210,12 @@ Deep_vio/
         ├── blender_script.py, datasetgen.blend, oystersim_imuutlils.py
         ├── gen_v2_trajectories.py, gen_report_plots.py, visualize_trajectory.py
         ├── splat_scripts/             # training on Gaussian-splat renders
+        ├── v3/                        # regenerated dataset + retraining + result video
+        │   ├── blender_datagen_v3.py  # per-sequence random worlds and trajectories
+        │   ├── train_v3.py, eval_v3.py
+        │   ├── render_video.py, composite_video.py
+        │   ├── slurm/                 # datagen / train / video jobs
+        │   └── results/               # metrics.json + integrated trajectories (rand, fixed)
         ├── report.tex
         └── visualizations/, figures/  # all plots used above
 ```
